@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tabulero</title>
+<style>
+:root{--bg:#eaf3fc;--card:#fff;--tx:#2b2f5a;--sub:#6a6f9a;--line:#d5dff0;--navy:#2b2f5a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0);padding-bottom:env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#12172b;--card:#1d2440;--tx:#eef1ff;--sub:#a3abd6;--line:#38426b;--navy:#4a55a8}}
+:root[data-theme=dark]{--bg:#12172b;--card:#1d2440;--tx:#eef1ff;--sub:#a3abd6;--line:#38426b;--navy:#4a55a8}
+html,body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+#w{max-width:520px;margin:0 auto;padding:0 14px 96px}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 4px}
+.logo{font-size:30px;font-weight:800;letter-spacing:-1px}
+h1{text-align:center;font-size:26px;margin:6px 0 14px}h2{margin:8px 0}
+.sub{color:var(--sub);font-size:14px}
+.card{border-radius:22px;padding:20px;margin-bottom:14px;color:#fff;display:flex;justify-content:space-between;align-items:flex-end;min-height:84px;box-shadow:0 6px 14px #0002}
+.card b{font-size:26px;line-height:1.1}.card small{display:block;opacity:.9;margin-top:4px}
+.btn{background:var(--navy);color:#fff;border:0;border-radius:20px;padding:9px 18px;font-size:15px;font-weight:600;cursor:pointer}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.btn.alt{background:var(--card);color:var(--tx);border:1px solid var(--line)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+.box{background:var(--card);border-radius:16px;padding:14px;margin:10px 0;line-height:1.5;font-size:15px;white-space:pre-wrap}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);display:flex;justify-content:space-around;padding:10px 0 calc(10px + env(safe-area-inset-bottom,0));border-top:1px solid var(--line)}
+nav a{font-size:13px;text-align:center;cursor:pointer;color:var(--sub)}nav a span{display:block;font-size:22px}
+.grid{display:grid;gap:4px;margin:12px auto;max-width:360px}
+.grid button{aspect-ratio:1;border:1px solid var(--line);background:var(--card);color:var(--tx);font-weight:700;border-radius:8px;font-size:clamp(14px,5vw,24px);padding:0;cursor:pointer}
+.t3{grid-template-columns:repeat(3,1fr)}.t3 button{font-size:44px}
+.cc{grid-template-columns:repeat(10,1fr);gap:2px}.cc button{font-size:clamp(12px,4vw,20px)}
+.sd{grid-template-columns:repeat(9,1fr);gap:1px;background:var(--tx);padding:2px}.sd button{border-radius:0;font-size:clamp(14px,4.5vw,22px)}
+.on{background:#f5c62b!important;color:#222!important}.ok{background:#2fb26b!important;color:#fff!important}.bad{color:#e23!important}.fix{background:var(--line)!important}
+.kb{display:flex;flex-wrap:wrap;gap:5px;justify-content:center}
+.kb button{width:38px;height:42px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--tx);font-weight:700;cursor:pointer}
+.kb button:disabled{opacity:.3}
+input{width:100%;box-sizing:border-box;padding:11px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--tx);font-size:15px}
+.big{font-size:34px;letter-spacing:6px;text-align:center;margin:10px 0;font-weight:700}
+.q button{display:block;width:100%;text-align:left;margin:6px 0;padding:11px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--tx);font-size:15px;cursor:pointer}
+.cw{position:relative}.cw input{width:100%;aspect-ratio:1;box-sizing:border-box;text-align:center;font-weight:700;text-transform:uppercase;padding:0;border:1px solid var(--tx);border-radius:3px;background:var(--card);color:var(--tx);font-size:clamp(13px,4.5vw,20px)}
+.cw sup{position:absolute;top:0;left:2px;font-size:9px;color:var(--sub);pointer-events:none}
+.cw input.ok{background:#2fb26b;color:#fff}.cw input.bad{color:#e23}
+</style>
+</head>
+<body>
+<div id="w"><div id="app"></div></div>
+
+<nav>
+<a onclick="home()"><span>🏠</span>Início</a>
+<a onclick="games()"><span>🎮</span>Jogos</a>
+<a onclick="learn()"><span>🎓</span>Aprender</a>
+<a onclick="about()"><span>ℹ️</span>Sobre</a>
+</nav>
+
+<script>
+const app=document.getElementById('app');
+const $=s=>document.querySelector(s);
+const $$=s=>[...document.querySelectorAll(s)];
+
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s??'').toUpperCase().normalize('NFD').replace(/[^A-Z]/g,'');
+const rnd=a=>a[Math.random()*a.length|0];
+const shuffle=a=>{const x=[...a];for(let i=x.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[x[i],x[j]]=[x[j],x[i]]}return x};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const show=h=>{app.innerHTML=h;scrollTo(0,0)};
+
+const hdr=t=>`<header><div class="logo"><span style="color:#3b8fe8">T</span><span style="color:#f5a623">a</span><span style="color:#2fb26b">b</span><span style="color:#8a5cf0">u</span><span style="color:#e8505b">l</span><span style="color:#3b8fe8">e</span><span style="color:#f97a33">r</span><span style="color:#2fb26b">o</span></div></header>${t?`<h2>${esc(t)}</h2>`:''}`;
+
+const NOAI='A IA não está disponível agora. Tente novamente em instantes.';
+const API='https://text.pollinations.ai/openai';
+
+function extractJson(text){
+  if(typeof text!=='string')return null;
+  const start=text.indexOf('{'),end=text.lastIndexOf('}');
+  if(start<0||end<=start)return null;
+  try{return JSON.parse(text.slice(start,end+1))}catch{return null}
+}
+
+async function ai(prompt,wantJson=false){
+  try{
+    const r=await fetch(API,{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        model:'openai',
+        messages:[{role:'user',content:prompt+(wantJson?'\nResponda SOMENTE com JSON válido, sem markdown, sem comentários e sem texto extra.':'')}]
+      })
+    });
+    if(!r.ok)return null;
+    const data=await r.json();
+    const text=data?.choices?.[0]?.message?.content;
+    if(!text)return null;
+    return wantJson?extractJson(text):String(text).trim();
+  }catch{return null}
+}
+
+function safeInt(v,min,max,def){
+  const n=Number(v);
+  return Number.isInteger(n)&&n>=min&&n<=max?n:def;
+}
+
+const GM=[
+  ['Jogo da Velha','#3b8fe8',()=>velha(),'Você contra uma IA'],
+  ['Caça-Palavras','#2fb26b',()=>caca(),'A IA cria as palavras'],
+  ['Forca','#e8b400',()=>forca(),'A IA escolhe a palavra'],
+  ['Sudoku','#f97a33',()=>sudoku(),'Dicas inteligentes'],
+  ['Palavras Cruzadas','#e8505b',()=>cruz(),'Dicas criadas pela IA'],
+  ['Memória','#14b8a6',()=>memoria(),'Duelo contra a IA'],
+  ['Quiz Duelo','#8a5cf0',()=>quiz(),'Perguntas sobre qualquer tema'],
+  ['Pedra, Papel e Tesoura','#64748b',()=>ppt(),'A IA aprende seu padrão']
+];
+
+function home(){
+  show(hdr()+`<h1>Raciocine!!!</h1>`+GM.map((g,i)=>`
+    <div class="card" style="background:${g[1]}">
+      <div><b>${esc(g[0])}</b><small>${esc(g[3])}</small></div>
+      <button class="btn" data-game="${i}">Jogar</button>
+    </div>`).join('')+
+    `<div class="card" style="background:#6366f1">
+      <div><b>Aprender com IA</b><small>Aulas e quizzes de qualquer assunto</small></div>
+      <button class="btn" onclick="learn()">Abrir</button>
+    </div>`);
+  $$('[data-game]').forEach(b=>b.onclick=()=>GM[+b.dataset.game][2]());
+}
+
+const games=home;
+
+function about(){
+  show(hdr('Sobre')+`<div class="box">Tabulero reúne jogos de raciocínio com IA, desafios gerados dinamicamente e uma área de aprendizado.\n\nAs respostas de IA usam uma API pública e podem falhar; os jogos possuem alternativas locais quando isso acontece.</div>`);
+}
+
+/* JOGO DA VELHA */
+function velha(){
+  const L=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  let board=Array(9).fill(''),over=false,hard=true,hint=-1,msg='Sua vez (X).';
+
+  const winner=b=>{
+    for(const[a,c,d]of L)if(b[a]&&b[a]===b[c]&&b[a]===b[d])return b[a];
+    return b.includes('')?null:'E';
+  };
+
+  const minimax=(b,player)=>{
+    const w=winner(b);
+    if(w)return[w==='O'?1:w==='X'?-1:0,-1];
+    let best=player==='O'?-2:2,move=-1;
+    for(let i=0;i<9;i++){
+      if(b[i])continue;
+      b[i]=player;
+      const score=minimax(b,player==='O'?'X':'O')[0];
+      b[i]='';
+      if(player==='O'?score>best:score<best){best=score;move=i}
+    }
+    return[best,move];
+  };
+
+  const draw=()=>{
+    show(hdr('Jogo da Velha')+`
+      <div class="row">
+        <button class="btn ${hard?'':'alt'}" id="hard">IA imbatível</button>
+        <button class="btn ${hard?'alt':''}" id="easy">IA fácil</button>
+      </div>
+      <div class="sub">${esc(msg)}</div>
+      <div class="grid t3">${board.map((v,i)=>`<button data-i="${i}" class="${hint===i?'on':''}">${esc(v)}</button>`).join('')}</div>
+      <div class="row">
+        <button class="btn alt" id="hint">💡 Dica</button>
+        <button class="btn alt" id="new">Novo jogo</button>
+        <button class="btn alt" onclick="learn('estratégia do jogo da velha')">🎓 Estratégia</button>
+      </div>`);
+
+    $('#hard').onclick=()=>{hard=true;velha()};
+    $('#easy').onclick=()=>{hard=false;velha()};
+    $('#new').onclick=velha;
+    $('#hint').onclick=()=>{
+      if(over)return;
+      hint=minimax([...board],'X')[1];
+      draw();
+    };
+
+    $$('.t3 button').forEach(el=>el.onclick=()=>{
+      const i=+el.dataset.i;
+      if(over||board[i])return;
+      hint=-1;
+      board[i]='X';
+      let result=winner(board);
+
+      if(!result){
+        const empty=board.map((v,k)=>v?-1:k).filter(k=>k>=0);
+        const move=!hard&&Math.random()<.6?rnd(empty):minimax([...board],'O')[1];
+        if(move>=0)board[move]='O';
+        result=winner(board);
+      }
+
+      if(result){
+        over=true;
+        msg=result==='X'?'Você venceu! 🎉':result==='O'?'A IA venceu. 🤖':'Empate!';
+      }else msg='Sua vez (X).';
+
+      draw();
+    });
+  };
+
+  draw();
+}
+
+/* CAÇA-PALAVRAS */
+async function caca(topic){
+  show(hdr('Caça-Palavras')+`<p class="sub">Preparando palavras…</p>`);
+  const theme=(topic||'').trim()||rnd(['animais','espaço','frutas','países','corpo humano','esportes']);
+
+  const response=await ai(`Gere 6 palavras em português do Brasil sobre "${esc(theme)}". Use apenas letras de A a Z, sem acentos, com 4 a 8 letras. Responda somente JSON: {"palavras":["PALAVRA"]}`,true);
+
+  let words=(Array.isArray(response?.palavras)?response.palavras:[])
+    .map(norm)
+    .filter(w=>w.length>=4&&w.length<=8)
+    .filter((w,i,a)=>a.indexOf(w)===i)
+    .slice(0,6);
+
+  if(words.length<4){
+    words=['PLANETA','ESTRELA','COMETA','ORBITA','LUA','SOL'];
+  }
+
+  const N=10,grid=Array.from({length:N},()=>Array(N).fill(''));
+  const directions=[[0,1],[1,0],[1,1],[-1,1]];
+  const placed=[];
+  const found=new Set(),selected=new Set();
+  let start=null;
+
+  for(const word of words){
+    for(let attempt=0;attempt<250;attempt++){
+      const[dy,dx]=rnd(directions);
+      const y=Math.random()*N|0,x=Math.random()*N|0;
+      const endY=y+dy*(word.length-1),endX=x+dx*(word.length-1);
+      if(endY<0||endY>=N||endX<0||endX>=N)continue;
+
+      let fits=true;
+      for(let i=0;i<word.length;i++){
+        const cell=grid[y+dy*i][x+dx*i];
+        if(cell&&cell!==word[i]){fits=false;break}
+      }
+      if(!fits)continue;
+
+      for(let i=0;i<word.length;i++)grid[y+dy*i][x+dx*i]=word[i];
+      placed.push(word);
+      break;
+    }
+  }
+
+  if(placed.length<3){
+    show(hdr('Caça-Palavras')+`<div class="box">${NOAI}</div><button class="btn" onclick="caca()">Tentar novamente</button>`);
+    return;
+  }
+
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++)
+    if(!grid[y][x])grid[y][x]=String.fromCharCode(65+(Math.random()*26|0));
+
+  const draw=()=>{
+    show(hdr('Caça-Palavras')+`
+      <div class="sub">Tema: ${esc(theme)}. Toque na primeira e na última letra.</div>
+      <div class="grid cc">${grid.map((row,y)=>row.map((letter,x)=>
+        `<button data-y="${y}" data-x="${x}" class="${selected.has(y*N+x)?'ok':start&&start[0]===y&&start[1]===x?'on':''}">${esc(letter)}</button>`
+      ).join('')).join('')}</div>
+      <div class="box">${placed.map(w=>found.has(w)?`<s>${esc(w)}</s>`:esc(w)).join(' · ')}</div>
+      <div class="row">
+        <button class="btn alt" id="hint">💡 Dica</button>
+        <button class="btn alt" onclick="caca()">Novo tema</button>
+      </div>
+      <div class="box" id="output" hidden></div>`);
+
+    $('#hint').onclick=async()=>{
+      const word=placed.find(w=>!found.has(w));
+      if(!word)return;
+      const out=$('#output');
+      out.hidden=false;
+      out.textContent='Pensando…';
+      out.textContent=await ai(`Dê uma dica curta em português do Brasil sobre a palavra "${word}", sem citá-la nem usar derivadas dela.`)||NOAI;
+    };
+
+    $$('.cc button').forEach(el=>el.onclick=()=>{
+      const y=+el.dataset.y,x=+el.dataset.x;
+      if(!start){start=[y,x];draw();return}
+
+      const dy=y-start[0],dx=x-start[1];
+      const length=Math.max(Math.abs(dy),Math.abs(dx));
+      if((dy&&dx&&Math.abs(dy)!==Math.abs(dx))||length===0){start=null;draw();return}
+
+      const sy=Math.sign(dy),sx=Math.sign(dx);
+      let text='',cells=[];
+      for(let i=0;i<=length;i++){
+        const cy=start[0]+sy*i,cx=start[1]+sx*i;
+        text+=grid[cy][cx];
+        cells.push(cy*N+cx);
+      }
+
+      const word=placed.find(w=>!found.has(w)&&(w===text||w===[...text].reverse().join('')));
+      if(word){
+        found.add(word);
+        cells.forEach(cell=>selected.add(cell));
+      }
+
+      start=null;
+      draw();
+
+      if(found.size===placed.length){
+        const out=$('#output');
+        out.hidden=false;
+        out.textContent='🎉 Parabéns! Você encontrou todas as palavras.';
+      }
+    });
+  };
+
+  draw();
+}
+
+/* FORCA */
+async function forca(topic){
+  show(hdr('Forca')+`<p class="sub">Escolhendo uma palavra…</p>`);
+
+  const response=await ai(`Escolha uma palavra comum em português do Brasil, com 5 a 10 letras, sobre ${topic?`"${esc(topic)}"`:'um tema geral'}. Responda somente JSON: {"palavra":"PALAVRA","categoria":"categoria"}`,true);
+
+  const word=norm(response?.palavra||rnd(['ELEFANTE','BIBLIOTECA','VULCAO','ASTRONAUTA']));
+  const category=String(response?.categoria||'geral').slice(0,40);
+  const used=new Set();
+
+  if(word.length<3){
+    show(hdr('Forca')+`<div class="box">${NOAI}</div><button class="btn" onclick="forca()">Tentar novamente</button>`);
+    return;
+  }
+
+  const errors=()=>[...used].filter(letter=>!word.includes(letter)).length;
+
+  const draw=()=>{
+    const mistakeCount=errors();
+    const won=[...word].every(letter=>used.has(letter));
+    const lost=mistakeCount>=6;
+
+    const parts=[
+      '<circle cx="130" cy="55" r="14"/>',
+      '<path d="M130 69v45"/>',
+      '<path d="M130 80l-22 20"/>',
+      '<path d="M130 80l22 20"/>',
+      '<path d="M130 114l-18 28"/>',
+      '<path d="M130 114l18 28"/>'
+    ];
+
+    show(hdr('Forca')+`
+      <div class="sub">Categoria: ${esc(category)} · Erros: ${mistakeCount}/6</div>
+      <svg viewBox="0 0 220 170" width="200" style="display:block;margin:6px auto" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round">
+        <path d="M20 160h120M50 160V15h80v25"/>${parts.slice(0,mistakeCount).join('')}
+      </svg>
+      <div class="big">${[...word].map(letter=>used.has(letter)||lost?esc(letter):'_').join(' ')}</div>
+      ${won?'<div class="box">🎉 Você venceu!</div>':lost?`<div class="box">A palavra era ${esc(word)}.</div>`:
+      `<div class="kb">${[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(letter=>`<button data-letter="${letter}" ${used.has(letter)?'disabled':''}>${letter}</button>`).join('')}</div>`}
+      <div class="row">
+        <button class="btn alt" id="hint">💡 Dica</button>
+        <button class="btn alt" onclick="forca()">Nova palavra</button>
+      </div>
+      <div class="box" id="output" hidden></div>`);
+
+    $('#hint').onclick=async()=>{
+      const out=$('#output');
+      out.hidden=false;
+      out.textContent='Pensando…';
+      out.textContent=await ai(`Dê uma dica curta em português do Brasil sobre a palavra "${word}", sem citá-la nem usar derivadas dela.`)||NOAI;
+    };
+
+    $$('.kb button').forEach(button=>button.onclick=()=>{
+      used.add(button.dataset.letter);
+      draw();
+    });
+
+    if(won||lost){
+      const out=$('#output');
+      out.hidden=false;
+      out.textContent='Carregando explicação…';
+      const explanation=await ai(`Explique em até duas frases simples, em português do Brasil, o significado de "${word}".`);
+      out.textContent='🎓 '+(explanation||NOAI);
+    }
+  };
+
+  draw();
+}
+
+/* SUDOKU */
+function sudoku(){
+  const solution=generateSudoku();
+  const puzzle=solution.map(row=>[...row]);
+  const cells=shuffle([...Array(81).keys()]).slice(0,42);
+
+  cells.forEach(index=>puzzle[index/9|0][index%9]=0);
+
+  const fixed=puzzle.map(row=>row.map(value=>value>0));
+  let selected=null,message='Escolha uma casa e um número.';
+
+  function candidates(y,x){
+    const used=new Set();
+    for(let i=0;i<9;i++){
+      used.add(puzzle[y][i]);
+      used.add(puzzle[i][x]);
+    }
+    const by=y-y%3,bx=x-x%3;
+    for(let i=0;i<3;i++)for(let j=0;j<3;j++)used.add(puzzle[by+i][bx+j]);
+    return[1,2,3,4,5,6,7,8,9].filter(n=>!used.has(n));
+  }
+
+  function draw(){
+    const done=puzzle.every((row,y)=>row.every((value,x)=>value===solution[y][x]));
+    show(hdr('Sudoku')+`
+      <div class="grid sd">${puzzle.map((row,y)=>row.map((value,x)=>
+        `<button data-y="${y}" data-x="${x}"
+          class="${fixed[y][x]?'fix':''} ${selected&&selected[0]===y&&selected[1]===x?'on':''} ${value&&!fixed[y][x]&&value!==solution[y][x]?'bad':''}"
+          style="${x%3===2&&x<8?'margin-right:2px;':''}${y%3===2&&y<8?'margin-bottom:2px;':''}">${value||''}</button>`
+      ).join('')).join('')}</div>
+      <div class="kb">${[1,2,3,4,5,6,7,8,9,'⌫'].map(value=>`<button data-value="${value}">${value}</button>`).join('')}</div>
+      <div class="box">${done?'🎉 Resolvido!':esc(message)}</div>
+      <div class="row">
+        <button class="btn alt" id="hint">💡 Dica</button>
+        <button class="btn alt" onclick="sudoku()">Novo jogo</button>
+      </div>`);
+
+    $('#hint').onclick=()=>{
+      for(let y=0;y<9;y++)for(let x=0;x<9;x++){
+        if(puzzle[y][x])continue;
+        const options=candidates(y,x);
+        if(options.length===1){
+          puzzle[y][x]=options[0];
+          selected=[y,x];
+          message=`Dica: na linha ${y+1}, coluna ${x+1}, apenas ${options[0]} cabe.`;
+          return draw();
+        }
+      }
+      for(let y=0;y<9;y++)for(let x=0;x<9;x++){
+        if(puzzle[y][x])continue;
+        puzzle[y][x]=solution[y][x];
+        selected=[y,x];
+        message=`Dica: coloquei ${solution[y][x]} na linha ${y+1}, coluna ${x+1}.`;
+        return draw();
+      }
+    };
+
+    $$('.sd button').forEach(cell=>cell.onclick=()=>{
+      const y=+cell.dataset.y,x=+cell.dataset.x;
+      selected=fixed[y][x]?null:[y,x];
+      draw();
+    });
+
+    $$('.kb button').forEach(button=>button.onclick=()=>{
+      if(!selected)return;
+      puzzle[selected[0]][selected[1]]=button.dataset.value==='⌫'?0:+button.dataset.value;
+      message='';
+      draw();
+    });
+  }
+
+  draw();
+}
+
+function generateSudoku(){
+  const base=shuffle([1,2,3,4,5,6,7,8,9]);
+  const rows=shuffle([0,1,2,3,4,5,6,7,8]);
+  const cols=shuffle([0,1,2,3,4,5,6,7,8]);
+  const grid=Array.from({length:9},(_,r)=>Array.from({length:9},(_,c)=>base[(r%3*3+(r/3|0)+c)%9]));
+
+  const rowOrder=shuffle([0,1,2]).flatMap(b=>shuffle([0,1,2]).map(i=>b*3+i));
+  const colOrder=shuffle([0,1,2]).flatMap(b=>shuffle([0,1,2]).map(i=>b*3+i));
+
+  return rowOrder.map(r=>colOrder.map(c=>grid[r][c]));
+}
+
+/* PALAVRAS CRUZADAS */
+async function cruz(topic){
+  show(hdr('Palavras Cruzadas')+`<p class="sub">Montando a cruzada…</p>`);
+  const theme=(topic||'').trim()||rnd(['animais','espaço','frutas','países','esportes','tecnologia']);
+
+  const response=await ai(`Crie 7 palavras em português do Brasil sobre "${esc(theme)}", sem acentos, com 4 a 9 letras, e uma dica curta para cada. Responda somente JSON: {"itens":[{"p":"PALAVRA","d":"dica"}]}`,true);
+
+  let items=(Array.isArray(response?.itens)?response.itens:[])
+    .map(item=>({p:norm(item?.p),d:String(item?.d||'').slice(0,120)}))
+    .filter(item=>item.p.length>=4&&item.p.length<=9&&item.d)
+    .filter((item,index,array)=>array.findIndex(x=>x.p===item.p)===index)
+    .slice(0,7);
+
+  if(items.length<4){
+    items=[
+      {p:'ESTRELA',d:'Brilha no céu à noite'},
+      {p:'PLANETA',d:'A Terra é um'},
+      {p:'LUA',d:'Satélite da Terra'},
+      {p:'SOL',d:'Estrela do nosso sistema'},
+      {p:'COMETA',d:'Pode ter cauda de gelo'}
+    ];
+  }
+
+  const N=17,grid=Array.from({length:N},()=>Array(N).fill(''));
+  const placed=[];
+  const at=(y,x)=>grid[y]?.[x]||'';
+
+  function fits(word,y,x,horizontal){
+    const dy=horizontal?0:1,dx=horizontal?1:0;
+    if(y<0||x<0)return 0;
+    if(y+dy*(word.length-1)>=N||x+dx*(word.length-1)>=N)return 0;
+    if(at(y-dy,x-dx)||at(y+dy*word.length,x+dx*word.length))return 0;
+
+    let crossings=0;
+    for(let i=0;i<word.length;i++){
+      const cy=y+dy*i,cx=x+dx*i,current=at(cy,cx);
+      if(current){
+        if(current!==word[i])return 0;
+        crossings++;
+      }else if(at(cy+dx,cx+dy)||at(cy-dx,cx-dy))return 0;
+    }
+    return crossings;
+  }
+
+  function put(item,y,x,horizontal){
+    for(let i=0;i<item.p.length;i++)
+      grid[y+(horizontal?0:i)][x+(horizontal?i:0)]=item.p[i];
+    placed.push({...item,y,x,h:horizontal});
+  }
+
+  items.forEach((item,index)=>{
+    if(index===0){
+      put(item,8,Math.max(0,(N-item.p.length)/2|0),true);
+      return;
+    }
+    for(const existing of placed){
+      let inserted=false;
+      for(let i=0;i<existing.p.length&&!inserted;i++){
+        for(let j=0;j<item.p.length&&!inserted;j++){
+          if(existing.p[i]!==item.p[j])continue;
+          const horizontal=!existing.h;
+          const y=existing.h?existing.y-j:existing.y+i;
+          const x=existing.h?existing.x+i:existing.x-j;
+          if(fits(item.p,y,x,horizontal)>=1){
+            put(item,y,x,horizontal);
+            inserted=true;
+          }
+        }
+      }
+      if(inserted)break;
+    }
+  });
+
+  if(placed.length<3){
+    show(hdr('Palavras Cruzadas')+`<div class="box">${NOAI}</div><button class="btn" onclick="cruz()">Tentar novamente</button>`);
+    return;
+  }
+
+  placed.sort((a,b)=>a.y-b.y||a.x-b.x);
+  placed.forEach((item,index)=>item.n=index+1);
+
+  const ys=placed.flatMap(item=>[item.y,item.y+(item.h?0:item.p.length-1)]);
+  const xs=placed.flatMap(item=>[item.x,item.x+(item.h?item.p.length-1:0)]);
+  const y0=Math.min(...ys),y1=Math.max(...ys),x0=Math.min(...xs),x1=Math.max(...xs);
+
+  const numbers={};
+  placed.forEach(item=>{const key=`${item.y},${item.x}`;if(!numbers[key])numbers[key]=item.n});
+
+  let cells='';
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+    cells+=grid[y][x]
+      ?`<div class="cw">${numbers[`${y},${x}`]?`<sup>${numbers[`${y},${x}`]}</sup>`:''}<input maxlength="1" data-answer="${esc(grid[y][x])}"></div>`
+      :'<div></div>';
+  }
+
+  const clues=horizontal=>placed.filter(item=>item.h===horizontal)
+    .map(item=>`<div><b>${item.n}.</b> ${esc(item.d)} (${item.p.length})</div>`).join('');
+
+  show(hdr('Palavras Cruzadas')+`
+    <div class="sub">Tema: ${esc(theme)}</div>
+    <div class="grid" style="grid-template-columns:repeat(${x1-x0+1},1fr);gap:2px;max-width:100%">${cells}</div>
+    <div class="box"><b>→ Horizontais</b>\n${clues(true)}\n\n<b>↓ Verticais</b>\n${clues(false)}</div>
+    <div class="row">
+      <button class="btn" id="check">Verificar</button>
+      <button class="btn alt" id="reveal">Revelar</button>
+      <button class="btn alt" onclick="cruz()">Novo tema</button>
+    </div>
+    <div class="sub" id="message"></div>`);
+
+  const inputs=$$('.cw input');
+  inputs.forEach(input=>input.oninput=()=>{
+    input.value=norm(input.value).slice(-1);
+    input.classList.remove('ok','bad');
+  });
+
+  $('#check').onclick=()=>{
+    let correct=0;
+    inputs.forEach(input=>{
+      const ok=input.value===input.dataset.answer;
+      if(ok)correct++;
+      input.classList.toggle('ok',ok&&!!input.value);
+      input.classList.toggle('bad',!ok&&!!input.value);
+    });
+    $('#message').textContent=correct===inputs.length?'🎉 Cruzada completa!':`${correct} de ${inputs.length} letras corretas.`;
+  };
+
+  $('#reveal').onclick=()=>inputs.forEach(input=>input.value=input.dataset.answer);
+}
+
+/* MEMÓRIA */
+function memoria(){
+  const emojis=['🐶','🐱','🦊','🐼','🦁','🐸','🐙','🦄'];
+  const cards=shuffle([...emojis,...emojis]);
+  const matched=cards.map(()=>false);
+  const open=[],known=new Set();
+  const score=[0,0];
+  let turn=0,busy=false;
+
+  const draw=()=>{
+    const finished=matched.every(Boolean);
+    show(hdr('Memória')+`
+      <div class="sub">Você ${score[0]} × ${score[1]} IA · ${finished?(score[0]>score[1]?'🎉 Você venceu!':score[0]<score[1]?'A IA venceu 🤖':'Empate!'):turn?'Vez da IA…':'Sua vez'}</div>
+      <div class="grid" style="grid-template-columns:repeat(4,1fr)">
+        ${cards.map((emoji,i)=>`<button data-i="${i}" class="${matched[i]?'ok':''}" style="font-size:32px">${matched[i]||open.includes(i)?esc(emoji):'❓'}</button>`).join('')}
+      </div>
+      <div class="row"><button class="btn alt" onclick="memoria()">Novo jogo</button></div>`);
+
+    $$('.grid button').forEach(button=>button.onclick=()=>pick(+button.dataset.i));
+  };
+
+  const flip=index=>{open.push(index);known.add(index);draw()};
+
+  async function resolvePair(){
+    await sleep(800);
+    const[a,b]=open;
+    if(cards[a]===cards[b]){
+      matched[a]=matched[b]=true;
+      score[turn]++;
+    }else turn=1-turn;
+
+    open.length=0;
+    draw();
+    busy=false;
+
+    if(turn&&!matched.every(Boolean))await bot();
+  }
+
+  function pick(index){
+    if(busy||turn||matched[index]||open.includes(index))return;
+    flip(index);
+    if(open.length===2){
+      busy=true;
+      resolvePair();
+    }
+  }
+
+  async function bot(){
+    busy=true;
+    await sleep(600);
+
+    const free=cards.map((_,i)=>i).filter(i=>!matched[i]);
+    const knownFree=[...known].filter(i=>!matched[i]);
+    const knownPair=knownFree.find(i=>knownFree.some(j=>j!==i&&cards[j]===cards[i]));
+
+    let first,second;
+    if(knownPair!==undefined&&Math.random()<.8){
+      first=knownPair;
+      second=knownFree.find(index=>index!==first&&cards[index]===cards[first]);
+    }else{
+      first=rnd(free);
+      const knownMatch=knownFree.find(index=>index!==first&&cards[index]===cards[first]);
+      second=knownMatch!==undefined&&Math.random()<.7?knownMatch:rnd(free.filter(index=>index!==first));
+    }
+
+    flip(first);
+    await sleep(700);
+    flip(second);
+    await resolvePair();
+  }
+
+  draw();
+}
+
+/* QUIZ DUELO */
+async function quiz(topic){
+  const theme=(topic||prompt('Tema do quiz (ex.: geografia)')||'conhecimentos gerais').trim();
+  show(hdr('Quiz Duelo')+`<p class="sub">Preparando perguntas…</p>`);
+
+  const response=await ai(`Crie 5 perguntas de múltipla escolha em português do Brasil sobre "${esc(theme)}". Responda somente JSON: {"q":[{"p":"pergunta","o":["a","b","c","d"],"c":0,"e":"explicação curta"}]}. "c" é o índice da opção correta.`,true);
+
+  const questions=(Array.isArray(response?.q)?response.q:[]).filter(question=>
+    question?.p&&Array.isArray(question.o)&&question.o.length===4&&
+    safeInt(question.c,0,3,-1)>=0&&question.e
+  ).slice(0,5);
+
+  if(!questions.length){
+    show(hdr('Quiz Duelo')+`<div class="box">${NOAI}</div><button class="btn" onclick="quiz()">Tentar novamente</button>`);
+    return;
+  }
+
+  let index=0,player=0,bot=0;
+
+  function draw(){
+    if(index>=questions.length){
+      show(hdr('Quiz Duelo')+`
+        <div class="box">Você ${player} × ${bot} IA\n${player>bot?'🎉 Você venceu!':player<bot?'A IA venceu 🤖':'Empate!'}</div>
+        <button class="btn" onclick="quiz()">Jogar de novo</button>`);
+      return;
+    }
+
+    const question=questions[index];
+    show(hdr('Quiz Duelo')+`
+      <div class="sub">Pergunta ${index+1}/${questions.length} · Você ${player} × ${bot} IA</div>
+      <div class="box q"><b>${esc(question.p)}</b>
+        ${question.o.map((option,k)=>`<button data-k="${k}">${esc(option)}</button>`).join('')}
+        <div class="sub" id="explanation"></div>
+      </div>`);
+
+    $$('.q button').forEach(button=>button.onclick=()=>{
+      const correct=+button.dataset.k===question.c;
+      const botCorrect=Math.random()<.65;
+      if(correct)player++;
+      if(botCorrect)bot++;
+
+      $$('.q button').forEach((option,k)=>{
+        option.disabled=true;
+        if(k===question.c)option.classList.add('ok');
+      });
+      if(!correct)button.classList.add('bad');
+
+      $('#explanation').textContent=(correct?'✅ ':'❌ ')+question.e+` A IA ${botCorrect?'acertou':'errou'}.`;
+
+      const next=document.createElement('button');
+      next.className='btn';
+      next.textContent='Próxima';
+      next.onclick=()=>{index++;draw()};
+      $('.q').after(next);
+    });
+  }
+
+  draw();
+}
+
+/* PEDRA, PAPEL E TESOURA */
+function ppt(){
+  const moves=['🪨','📄','✂️'];
+  const history=[0,0,0];
+  const score=[0,0];
+  let message='Escolha sua jogada.';
+
+  const draw=()=>{
+    show(hdr('Pedra, Papel e Tesoura')+`
+      <div class="sub">Você ${score[0]} × ${score[1]} IA</div>
+      <div class="box">${esc(message)}</div>
+      <div class="kb">${moves.map((move,i)=>`<button data-i="${i}" style="width:80px;height:80px;font-size:36px">${move}</button>`).join('')}</div>
+      <div class="sub" style="margin-top:10px">A IA acompanha sua jogada mais frequente.</div>`);
+
+    $$('.kb button').forEach(button=>button.onclick=()=>{
+      const user=+button.dataset.i;
+      const mostUsed=history.indexOf(Math.max(...history));
+      const aiMove=Math.random()<.7?(mostUsed+1)%3:Math.random()*3|0;
+
+      history[user]++;
+      const result=(user-aiMove+3)%3;
+      if(result===1)score[0]++;
+      else if(result===2)score[1]++;
+
+      message=`Você ${moves[user]} × ${moves[aiMove]} IA — ${result===0?'empate':result===1?'você ganhou!':'a IA ganhou'}.`;
+      draw();
+    });
+  };
+
+  draw();
+}
+
+/* APRENDER */
+function learn(topic){
+  show(hdr('Aprender com IA')+`
+    <input id="topic" placeholder="Sobre o que quer aprender?" value="${esc(topic||'')}">
+    <div class="row">${['História do Brasil','Sistema solar','Educação financeira','Inteligência artificial','Gramática'].map(item=>`<button class="btn alt category">${esc(item)}</button>`).join('')}</div>
+    <div class="row">
+      <button class="btn" id="lesson">Gerar aula + quiz</button>
+      <button class="btn alt" id="ask">Perguntar à IA</button>
+    </div>
+    <div id="output"></div>`);
+
+  $$('.category').forEach(button=>button.onclick=()=>{
+    $('#topic').value=button.textContent;
+    createLesson();
+  });
+
+  $('#lesson').onclick=createLesson;
+
+  $('#ask').onclick=async()=>{
+    const question=$('#topic').value.trim();
+    if(!question)return;
+    const output=$('#output');
+    output.innerHTML='<div class="box">Pensando…</div>';
+    const answer=await ai(`Responda em português do Brasil, de forma didática, clara e curta, para um estudante: ${question}`);
+    output.innerHTML=`<div class="box">${esc(answer||NOAI)}</div>`;
+  };
+
+  if(topic)createLesson();
+
+  async function createLesson(){
+    const subject=$('#topic').value.trim();
+    if(!subject)return;
+
+    const output=$('#output');
+    output.innerHTML='<div class="box">Preparando sua aula…</div>';
+
+    const response=await ai(`Crie uma mini-aula em português do Brasil sobre "${esc(subject)}" para iniciantes. Responda somente JSON: {"titulo":"","aula":["parágrafo 1","parágrafo 2","parágrafo 3"],"quiz":[{"p":"pergunta","o":["a","b","c","d"],"c":0,"e":"explicação curta"}]}. Inclua exatamente 3 perguntas.`,true);
+
+    const paragraphs=Array.isArray(response?.aula)?response.aula.filter(Boolean):[];
+    const questions=(Array.isArray(response?.quiz)?response.quiz:[]).filter(question=>
+      question?.p&&Array.isArray(question.o)&&question.o.length===4&&
+      safeInt(question.c,0,3,-1)>=0&&question.e
+    ).slice(0,3);
+
+    if(!paragraphs.length||!questions.length){
+      output.innerHTML=`<div class="box">${NOAI}</div>`;
+      return;
+    }
+
+    let score=0,answered=0;
+
+    output.innerHTML=`
+      <div class="box"><b>${esc(response.titulo||subject)}</b>\n\n${paragraphs.map(esc).join('\n\n')}</div>
+      <h2>Quiz</h2>
+      ${questions.map((question,i)=>`
+        <div class="box q" data-i="${i}">
+          <b>${esc(question.p)}</b>
+          ${question.o.map((option,k)=>`<button data-k="${k}">${esc(option)}</button>`).join('')}
+          <div class="sub"></div>
+        </div>`).join('')}
+      <div class="box" id="score"></div>`;
+
+    $$('.q').forEach(element=>{
+      const question=questions[+element.dataset.i];
+      $$('button',element).forEach(button=>button.onclick=()=>{
+        if(element.dataset.done)return;
+        element.dataset.done='1';
+
+        const correct=+button.dataset.k===question.c;
+        if(correct)score++;
+        answered++;
+
+        button.classList.add(correct?'ok':'bad');
+        element.querySelectorAll('button')[question.c].classList.add('ok');
+        element.querySelector('.sub').textContent=(correct?'✅ ':'❌ ')+question.e;
+
+        if(answered===questions.length)
+          $('#score').textContent=`Você acertou ${score} de ${questions.length}.`;
+      });
+    });
+  }
+}
+
+home();
+</script>
+</body>
+</html>
